@@ -15,6 +15,15 @@
 - **원본 그대로 요청:** "있는 그대로" 넣어 달라는 슬라이드는 `--insert`로 원래 디자인(마스터 포함) 그대로 복사한다.
 - **검증:** 완성 후 LibreOffice로 렌더링해서 넘침과 겹침을 확인한다. 사용자에게 보내는 미리보기는 MB 폰트 대신 대체 폰트로 나온다는 점을 알린다.
 
+## 격주(biweekly) 본사 업데이트 덱 기본 구성
+
+1. Title: 제목 + 날짜. 전면 이미지를 쓸 경우 `Title, Subheadline, Full-Page Picture (Dark) 01` 레이아웃을 쓴다.
+2. Agenda: 표로 만든다 (# / Topic / Owner 또는 Time).
+3. Updates & Follow-ups: 지난 콜 이후 짧은 업데이트와 받은 질문에 대한 답 (질문 → 답 2열 표).
+4. Main contents 1, 2, 3 …: 주제마다 1~2장, 필요하면 Backup.
+
+이미지 생성 가이드: `docs/image_prompts.md`
+
 ## 작업 방식
 
 - 회의 내용이나 사내 자료가 담긴 파일(`work/`, `output/`, `templates/`의 .pptx)은 커밋하지 않는다 (.gitignore).
