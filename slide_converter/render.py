@@ -20,7 +20,7 @@ from pptx.oxml.ns import qn
 from pptx.util import Cm, Pt
 
 from .config import CompanyConfig
-from .models import Bullet, DeckPlan, PlannedSlide, SourceImage, SourceSlide, Table
+from .models import Bullet, Column, DeckPlan, PlannedSlide, SourceImage, SourceSlide, Table
 from .pptx_io import open_presentation, remove_all_slides
 from .template import (
     CONTENT,
@@ -261,6 +261,65 @@ def _draw_image(slide, ph, box: Box, image: SourceImage) -> None:
 
 
 # ---------------------------------------------------------------------------
+# 설명 칸 (문제 / 기술 / 결과 등)
+# ---------------------------------------------------------------------------
+
+
+def _draw_columns(slide, area: Box, columns: list[Column], cfg: CompanyConfig) -> None:
+    gap = int(Cm(0.8))
+    boxes = area.split(len(columns), horizontal=True, gap=gap)
+    has_img = any(c.image_path or c.image_note for c in columns)
+    img_h = int(area.height * 0.42) if has_img else 0
+    for col, box in zip(columns, boxes):
+        if has_img:
+            ibox = Box(box.left, box.top, box.width, img_h)
+            if col.image_path:
+                from PIL import Image as _PIL
+
+                with _PIL.open(col.image_path) as im:
+                    w, h = im.size
+                ratio = w / h if h else 1.0
+                pw, ph = ibox.width, int(ibox.width / ratio)
+                if ph > ibox.height:
+                    ph, pw = ibox.height, int(ibox.height * ratio)
+                # 칸 왼쪽·아래에 맞춰 글과 붙어 보이게
+                slide.shapes.add_picture(col.image_path, ibox.left, ibox.top + ibox.height - ph, pw, ph)
+            elif col.image_note:
+                ph_shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, ibox.left, ibox.top, ibox.width, ibox.height)
+                ph_shape.name = "Image Placeholder"
+                ph_shape.shadow.inherit = False
+                ph_shape.fill.background()
+                ph_shape.line.width = Pt(0.75)
+                ph_shape.line.dash_style = 4  # dash
+                ph_shape.line.color.theme_color = MSO_THEME_COLOR.TEXT_2
+                tf = ph_shape.text_frame
+                tf.word_wrap = True
+                tf.text = col.image_note
+                for r in tf.paragraphs[0].runs:
+                    r.font.size = Pt(11)
+                    r.font.color.theme_color = MSO_THEME_COLOR.TEXT_2
+        top = box.top + img_h + (int(Cm(0.5)) if has_img else 0)
+        head = slide.shapes.add_textbox(box.left, top, box.width, int(Cm(0.9)))
+        head.text_frame.word_wrap = True
+        for m in ("margin_left", "margin_right", "margin_top"):
+            setattr(head.text_frame, m, 0)
+        hr = head.text_frame.paragraphs[0].add_run()
+        hr.text = col.heading
+        hr.font.size = Pt(cfg.column_heading_size)
+        hr.font.color.theme_color = MSO_THEME_COLOR.ACCENT_2
+        body_top = top + int(Cm(0.95))
+        body = slide.shapes.add_textbox(box.left, body_top, box.width, box.top + box.height - body_top)
+        body.text_frame.margin_left = 0
+        _fill_text_frame(
+            body.text_frame,
+            [Bullet(text=t, level=0) for t in col.bullets],
+            None,
+            [cfg.column_text_size],
+            bulleted=True,
+        )
+
+
+# ---------------------------------------------------------------------------
 # 제목 / 반복 요소
 # ---------------------------------------------------------------------------
 
@@ -492,6 +551,14 @@ def _render_slide(prs, ps: PlannedSlide, images: dict[str, SourceImage], cfg: Co
             foot_ph.text_frame.text = ps.footnote
         else:
             _remove(foot_ph)
+
+    # --- 설명 칸 ----------------------------------------------------------------
+    if ps.columns:
+        area = _box_of(regions[0]) if regions else _default_area(prs, cfg)
+        for r in regions:
+            _remove(r)
+        regions = []
+        _draw_columns(slide, area, ps.columns, cfg)
 
     # --- 본문 항목 배치 -------------------------------------------------------
     items: list[tuple[str, object]] = []

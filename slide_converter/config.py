@@ -41,6 +41,8 @@ class CompanyConfig:
     subheadline_size: float | None = None
     body_sizes: list[float] = field(default_factory=list)  # 글머리 수준별 pt, 비우면 레이아웃 값
     table_font_size: int = 12
+    column_heading_size: float = 16
+    column_text_size: float = 13
     table_style: str = "default"  # "default" = PowerPoint 기본 표 스타일 / "lines" = 가로 구분선만
     max_bullets: int = 6
 
@@ -71,6 +73,8 @@ def load_config(path: str | Path | None) -> CompanyConfig:
     style = data.get("style", {})
     cfg.style_guide = style.get("guide", cfg.style_guide)
     cfg.table_font_size = style.get("table_font_size", cfg.table_font_size)
+    cfg.column_heading_size = style.get("column_heading_size", cfg.column_heading_size)
+    cfg.column_text_size = style.get("column_text_size", cfg.column_text_size)
     cfg.table_style = style.get("table_style", cfg.table_style)
     cfg.max_bullets = style.get("max_bullets", cfg.max_bullets)
     cfg.title_style = style.get("title_style", cfg.title_style)

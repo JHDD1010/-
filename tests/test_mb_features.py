@@ -170,3 +170,23 @@ def test_import_slides_keeps_source_design_and_links(template, tmp_path):
     assert any(sh.shape_type == 13 for sh in res.slides[1].shapes)  # 그림도 함께 복사
     cell_run = next(sh for sh in res.slides[0].shapes if sh.has_table).table.cell(1, 0).text_frame.paragraphs[0].runs[0]
     assert cell_run.hyperlink.address == "https://example.com/x"
+
+
+def test_columns_layout_with_image_and_placeholder(template, tmp_path):
+    from slide_converter.models import Column
+
+    img = tmp_path / "i.png"
+    img.write_bytes(make_samples._png(40, 20))
+    plan = DeckPlan(slides=[PlannedSlide(layout="Title Only", title="Explainer", columns=[
+        Column(heading="The problem", bullets=["a", "b"], image_path=str(img)),
+        Column(heading="The technology", bullets=["c"], image_note="Insert: p.5 dashboard"),
+        Column(heading="How it gets solved", bullets=["d"]),
+    ])])
+    cfg = CompanyConfig(content_area_cm=[1.53, 5.6, 30.81, 11.1])
+    out = render_deck(plan, [], template, tmp_path / "c.pptx", cfg)
+    s = Presentation(str(out)).slides[0]
+    texts = [sh.text_frame.text for sh in s.shapes if sh.has_text_frame]
+    assert "The problem" in texts and "How it gets solved" in texts
+    assert any("Insert: p.5 dashboard" in t for t in texts)
+    pics = [sh for sh in s.shapes if sh.shape_type == 13]
+    assert len(pics) == 1 and pics[0].top >= Cm(5.6)

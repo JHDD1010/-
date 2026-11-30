@@ -95,6 +95,15 @@ class Table(BaseModel):
     links: list[list[str]] | None = Field(default=None, description="rows 와 같은 모양의 URL 목록 (링크 없는 칸은 빈 문자열). 해당 칸 텍스트에 하이퍼링크를 건다")
 
 
+class Column(BaseModel):
+    """나란히 놓는 설명 칸 (예: 문제 / 기술 / 결과). 위에서부터 그림 → 소제목 → 글머리."""
+
+    heading: str
+    bullets: list[str] = Field(default_factory=list)
+    image_path: str | None = Field(default=None, description="넣을 그림 파일 경로")
+    image_note: str | None = Field(default=None, description="그림이 아직 없을 때 빈 칸에 적을 안내 (예: 'Insert: p.5 dashboard screenshot')")
+
+
 class PlannedSlide(BaseModel):
     layout: str = Field(description="템플릿 레이아웃 카탈로그에 있는 레이아웃 이름 그대로")
     title: str
@@ -102,6 +111,7 @@ class PlannedSlide(BaseModel):
     bullets: list[Bullet] = Field(default_factory=list)
     table: Table | None = None
     image_ids: list[str] = Field(default_factory=list, description="원본에서 가져올 이미지 id 목록")
+    columns: list[Column] = Field(default_factory=list, description="나란히 놓는 설명 칸. 쓰면 글머리·표·이미지 대신 본문 영역을 칸으로 나눈다")
     footnote: str = Field(default="", description="각주/출처 (레이아웃에 각주 칸이 있을 때 슬라이드 하단에 작게 표시)")
     notes: str = Field(default="", description="발표자 노트")
     source_slides: list[int] = Field(default_factory=list, description="이 슬라이드의 근거가 된 원본 슬라이드 번호")
