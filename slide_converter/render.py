@@ -21,7 +21,7 @@ from pptx.util import Cm, Pt
 
 from .config import CompanyConfig
 from .models import Bullet, Column, DeckPlan, PlannedSlide, SourceImage, SourceSlide, Table
-from .pptx_io import open_presentation, remove_all_slides
+from .pptx_io import open_presentation, remove_all_slides, set_sections
 from .template import (
     CONTENT,
     DECOR,
@@ -627,6 +627,14 @@ def render_deck(
     images = {im.id: im for s in source_slides for im in s.images}
     for ps in plan.slides:
         _render_slide(prs, ps, images, cfg)
+    # 섹션은 계획에 지정했을 때만 만든다. 첫 지정 전 슬라이드는 이름 없는 첫 섹션에 넣는다.
+    if any(ps.section for ps in plan.slides):
+        sections: list[tuple[str, list[int]]] = []
+        for i, ps in enumerate(plan.slides):
+            if ps.section or not sections:
+                sections.append((ps.section or "Default Section", []))
+            sections[-1][1].append(i)
+        set_sections(prs, sections)
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(output_path))

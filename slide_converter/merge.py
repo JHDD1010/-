@@ -16,7 +16,7 @@ from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.opc.package import PartFactory, PackURI, _Relationship
 from pptx.oxml.ns import qn
 
-from .pptx_io import open_presentation
+from .pptx_io import get_sections, open_presentation, set_sections
 
 # 따라가지 않는 관계 (복제하면 엉뚱한 부품까지 딸려 오거나 대상에 이미 있는 것)
 _SKIP_RELTYPES = {RT.NOTES_SLIDE, RT.NOTES_MASTER, RT.HANDOUT_MASTER, RT.SLIDE}
@@ -74,6 +74,7 @@ def import_slides(target_prs, source_path: str | Path, indices: list[int] | None
 
     돌려주는 값은 가져온 슬라이드 수.
     """
+    sections_before = get_sections(target_prs)
     src = open_presentation(source_path)
     if (src.slide_width, src.slide_height) != (target_prs.slide_width, target_prs.slide_height):
         raise ValueError("슬라이드 크기가 달라 그대로 가져올 수 없습니다.")
@@ -112,4 +113,19 @@ def import_slides(target_prs, source_path: str | Path, indices: list[int] | None
         slide_ids.append(max(slide_ids) + 1)
         el.set(qn("r:id"), rId)
         sld_lst.insert(pos + k, el)
+
+    # 섹션이 있는 덱이면 가져온 슬라이드를 앞 슬라이드와 같은 섹션에 넣는다
+    if sections_before:
+        n = len(picks)
+        new_sections = []
+        placed = False
+        for name, idxs in sections_before:
+            shifted = [i + n if i >= pos else i for i in idxs]
+            if not placed and (pos - 1 in idxs or (pos == 0 and not new_sections)):
+                shifted = sorted(shifted + list(range(pos, pos + n)))
+                placed = True
+            new_sections.append((name, shifted))
+        if not placed:
+            new_sections[-1] = (new_sections[-1][0], sorted(new_sections[-1][1] + list(range(pos, pos + n))))
+        set_sections(target_prs, new_sections)
     return len(picks)

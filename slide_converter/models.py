@@ -106,6 +106,7 @@ class Column(BaseModel):
 
 class PlannedSlide(BaseModel):
     layout: str = Field(description="템플릿 레이아웃 카탈로그에 있는 레이아웃 이름 그대로")
+    section: str | None = Field(default=None, description="이 슬라이드부터 시작하는 섹션 이름. 섹션이 필요할 때만 쓴다 (기본: 섹션 없음)")
     title: str
     subtitle: str | None = Field(default=None, description="부제/핵심 메시지(헤드라인). 레이아웃에 부제 영역이 있거나 스타일 가이드가 요구할 때 사용")
     bullets: list[Bullet] = Field(default_factory=list)

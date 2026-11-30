@@ -190,3 +190,25 @@ def test_columns_layout_with_image_and_placeholder(template, tmp_path):
     assert any("Insert: p.5 dashboard" in t for t in texts)
     pics = [sh for sh in s.shapes if sh.shape_type == 13]
     assert len(pics) == 1 and pics[0].top >= Cm(5.6)
+
+
+def test_sections_only_when_requested(template, tmp_path):
+    from slide_converter.pptx_io import get_sections, open_presentation, set_sections
+
+    # 템플릿에 섹션이 있어도 결과에는 남지 않는다
+    prs = open_presentation(template)
+    set_sections(prs, [("OLD", [])])
+    tpl = tmp_path / "tpl_with_sections.pptx"
+    prs.save(str(tpl))
+    cfg = CompanyConfig(content_area_cm=[1.53, 5.6, 30.81, 11.1])
+    plain = DeckPlan(slides=[PlannedSlide(layout="Title Only", title="A"), PlannedSlide(layout="Title Only", title="B")])
+    out = render_deck(plain, [], tpl, tmp_path / "p.pptx", cfg)
+    assert get_sections(open_presentation(out)) == []
+
+    # 계획에 지정하면 그대로 만든다
+    with_sec = DeckPlan(slides=[
+        PlannedSlide(layout="Title Only", title="A"),
+        PlannedSlide(layout="Title Only", title="B", section="Backup"),
+    ])
+    out = render_deck(with_sec, [], tpl, tmp_path / "s.pptx", cfg)
+    assert get_sections(open_presentation(out)) == [("Default Section", [0]), ("Backup", [1])]
