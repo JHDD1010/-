@@ -319,6 +319,30 @@ def _draw_columns(slide, area: Box, columns: list[Column], cfg: CompanyConfig) -
         )
 
 
+def _draw_stats(slide, area: Box, stats, cfg: CompanyConfig) -> Box:
+    """본문 맨 위에 큰 숫자 줄을 그리고, 남은 본문 영역을 돌려준다."""
+    strip_h = int(Cm(2.6))
+    boxes = Box(area.left, area.top, area.width, strip_h).split(len(stats), horizontal=True, gap=int(Cm(0.4)))
+    for st, box in zip(stats, boxes):
+        tb = slide.shapes.add_textbox(box.left, box.top, box.width, box.height)
+        tb.name = "Stat"
+        tf = tb.text_frame
+        tf.word_wrap = True
+        for m in ("margin_left", "margin_right", "margin_top"):
+            setattr(tf, m, 0)
+        r1 = tf.paragraphs[0].add_run()
+        r1.text = st.value
+        r1.font.size = Pt(cfg.stat_value_size)
+        r1.font.color.theme_color = MSO_THEME_COLOR.ACCENT_2
+        p2 = tf.add_paragraph()
+        r2 = p2.add_run()
+        r2.text = st.label
+        r2.font.size = Pt(cfg.column_text_size - 1)
+        r2.font.color.theme_color = MSO_THEME_COLOR.TEXT_2
+    gap = int(Cm(0.5))
+    return Box(area.left, area.top + strip_h + gap, area.width, area.height - strip_h - gap)
+
+
 # ---------------------------------------------------------------------------
 # 제목 / 반복 요소
 # ---------------------------------------------------------------------------
@@ -552,9 +576,15 @@ def _render_slide(prs, ps: PlannedSlide, images: dict[str, SourceImage], cfg: Co
         else:
             _remove(foot_ph)
 
+    # --- 큰 숫자 줄 ------------------------------------------------------------
+    body_area = None
+    if ps.stats:
+        base = _box_of(regions[0]) if regions else _default_area(prs, cfg)
+        body_area = _draw_stats(slide, base, ps.stats, cfg)
+
     # --- 설명 칸 ----------------------------------------------------------------
     if ps.columns:
-        area = _box_of(regions[0]) if regions else _default_area(prs, cfg)
+        area = body_area or (_box_of(regions[0]) if regions else _default_area(prs, cfg))
         for r in regions:
             _remove(r)
         regions = []
@@ -579,6 +609,10 @@ def _render_slide(prs, ps: PlannedSlide, images: dict[str, SourceImage], cfg: Co
         return free.pop(0) if free else None
 
     if items:
+        if body_area is not None:
+            for reg in regions:
+                _remove(reg)
+            regions, free = [], []
         direct = items if len(items) <= len(regions) else items[: max(len(regions) - 1, 0)]
         overflow = items[len(direct):]
         for kind, payload in direct:
@@ -586,7 +620,7 @@ def _render_slide(prs, ps: PlannedSlide, images: dict[str, SourceImage], cfg: Co
             assigned.append((kind, payload, ph, _box_of(ph)))
         if overflow:
             host = free.pop(0) if free else None
-            area = _box_of(host) if host is not None else _default_area(prs, cfg)
+            area = body_area or (_box_of(host) if host is not None else _default_area(prs, cfg))
             horizontal = not any(k == "table" for k, _ in overflow) and area.width > area.height
             boxes = area.split(len(overflow), horizontal, gap=int(Cm(0.6)), weights=[_weight(k, p) for k, p in overflow])
             for idx, ((kind, payload), box) in enumerate(zip(overflow, boxes)):

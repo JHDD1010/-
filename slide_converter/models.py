@@ -104,6 +104,13 @@ class Column(BaseModel):
     image_note: str | None = Field(default=None, description="그림이 아직 없을 때 빈 칸에 적을 안내 (예: 'Insert: p.5 dashboard screenshot')")
 
 
+class Stat(BaseModel):
+    """큰 숫자 + 짧은 설명 (인포그래픽 줄)."""
+
+    value: str
+    label: str
+
+
 class PlannedSlide(BaseModel):
     layout: str = Field(description="템플릿 레이아웃 카탈로그에 있는 레이아웃 이름 그대로")
     section: str | None = Field(default=None, description="이 슬라이드부터 시작하는 섹션 이름. 섹션이 필요할 때만 쓴다 (기본: 섹션 없음)")
@@ -113,6 +120,7 @@ class PlannedSlide(BaseModel):
     table: Table | None = None
     image_ids: list[str] = Field(default_factory=list, description="원본에서 가져올 이미지 id 목록")
     columns: list[Column] = Field(default_factory=list, description="나란히 놓는 설명 칸. 쓰면 글머리·표·이미지 대신 본문 영역을 칸으로 나눈다")
+    stats: list[Stat] = Field(default_factory=list, description="본문 맨 위에 한 줄로 놓는 큰 숫자 (예: 포스트 수, 분야별 건수)")
     footnote: str = Field(default="", description="각주/출처 (레이아웃에 각주 칸이 있을 때 슬라이드 하단에 작게 표시)")
     notes: str = Field(default="", description="발표자 노트")
     source_slides: list[int] = Field(default_factory=list, description="이 슬라이드의 근거가 된 원본 슬라이드 번호")

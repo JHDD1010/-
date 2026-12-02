@@ -212,3 +212,16 @@ def test_sections_only_when_requested(template, tmp_path):
     ])
     out = render_deck(with_sec, [], tpl, tmp_path / "s.pptx", cfg)
     assert get_sections(open_presentation(out)) == [("Default Section", [0]), ("Backup", [1])]
+
+
+def test_stats_row_above_table(template, tmp_path):
+    from slide_converter.models import Stat
+
+    plan = DeckPlan(slides=[PlannedSlide(layout="Title Only", title="Summary", stats=[Stat(value="10", label="posts"), Stat(value="7", label="channels")],
+                                         table=Table(header=["Channel", "Posts"], rows=[["MB.DRIVE", "3"]]))])
+    out = render_deck(plan, [], template, tmp_path / "s.pptx", CompanyConfig(content_area_cm=[1.53, 5.6, 30.81, 11.1]))
+    s = Presentation(str(out)).slides[0]
+    stats = [sh for sh in s.shapes if sh.name == "Stat"]
+    assert [st.text_frame.paragraphs[0].text for st in stats] == ["10", "7"]
+    tbl = next(sh for sh in s.shapes if sh.has_table)
+    assert tbl.top >= stats[0].top + stats[0].height
