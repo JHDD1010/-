@@ -28,5 +28,10 @@
 
 - 회의 내용이나 사내 자료가 담긴 파일(`work/`, `output/`, `templates/`의 .pptx)은 커밋하지 않는다 (.gitignore).
 - 변환 계획은 `work/*.plan.json`에 두고 `--from-plan`으로 렌더링한다.
+- **버전 관리 (사용자 지시 2026-12):** 처음 만든 장표는 `v0.80`으로 시작한다. 같은 장표를 고치거나 그 장표를 베이스로 새 장표를 만들 때마다 0.01씩 올린다 (v0.81, v0.82 …).
+  - 파일명: `output/<이름>_v0.81.pptx`. 이전 버전은 덮어쓰지 않고 남긴다.
+  - 사용자가 수정해서 보낸 파일은 그 버전 번호 뒤에 `_DW`를 붙여 보관한다 (예: `_v0.80_DW.pptx`).
+  - 버전마다 계획/빌드 스크립트 사본을 `work/versions/`에 두고, `work/versions/CHANGELOG.md`에 날짜와 변경 내용을 한 줄로 적는다.
+  - 사용자에게 보낼 때 버전 번호와 바뀐 점을 함께 알린다.
 - 기준 템플릿을 다시 만들 때: `python scripts/build_base_template.py <덱> templates/mb_dark.pptx --master <번호>`
 - 테스트: `python -m pytest -q`
