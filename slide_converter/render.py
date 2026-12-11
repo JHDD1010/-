@@ -319,28 +319,88 @@ def _draw_columns(slide, area: Box, columns: list[Column], cfg: CompanyConfig) -
         )
 
 
-def _draw_stats(slide, area: Box, stats, cfg: CompanyConfig) -> Box:
-    """본문 맨 위에 큰 숫자 줄을 그리고, 남은 본문 영역을 돌려준다."""
-    strip_h = int(Cm(2.6))
-    boxes = Box(area.left, area.top, area.width, strip_h).split(len(stats), horizontal=True, gap=int(Cm(0.4)))
+def _text_box(slide, box: Box, name: str):
+    tb = slide.shapes.add_textbox(box.left, box.top, box.width, box.height)
+    tb.name = name
+    tf = tb.text_frame
+    tf.word_wrap = True
+    for m in ("margin_left", "margin_right", "margin_top", "margin_bottom"):
+        setattr(tf, m, 0)
+    return tf
+
+
+def _run(p, text: str, size: float, color, bold: bool = False):
+    r = p.add_run()
+    r.text = text
+    r.font.size = Pt(size)
+    r.font.bold = bold
+    r.font.color.theme_color = color
+    return r
+
+
+def _draw_stats(slide, area: Box, stats, cfg: CompanyConfig, cards: bool = False) -> Box:
+    """본문 맨 위에 큰 숫자 줄(카드)을 그리고, 남은 본문 영역을 돌려준다.
+
+    label 안의 줄바꿈(\n)은 카드 안에서 줄을 나눈다 (첫 줄은 이름처럼 진하게).
+    """
+    strip_h = int(Cm(4.6 if cards else 2.6))
+    gap = int(Cm(0.6 if cards else 0.4))
+    boxes = Box(area.left, area.top, area.width, strip_h).split(len(stats), horizontal=True, gap=gap)
+    pad = int(Cm(0.4)) if cards else 0
     for st, box in zip(stats, boxes):
-        tb = slide.shapes.add_textbox(box.left, box.top, box.width, box.height)
-        tb.name = "Stat"
-        tf = tb.text_frame
-        tf.word_wrap = True
-        for m in ("margin_left", "margin_right", "margin_top"):
-            setattr(tf, m, 0)
-        r1 = tf.paragraphs[0].add_run()
-        r1.text = st.value
-        r1.font.size = Pt(cfg.stat_value_size)
-        r1.font.color.theme_color = MSO_THEME_COLOR.ACCENT_2
-        p2 = tf.add_paragraph()
-        r2 = p2.add_run()
-        r2.text = st.label
-        r2.font.size = Pt(cfg.column_text_size - 1)
-        r2.font.color.theme_color = MSO_THEME_COLOR.TEXT_2
-    gap = int(Cm(0.5))
-    return Box(area.left, area.top + strip_h + gap, area.width, area.height - strip_h - gap)
+        if cards:
+            card = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, box.left, box.top, box.width, box.height)
+            card.name = "Stat Card"
+            card.shadow.inherit = False
+            card.fill.background()
+            card.line.width = Pt(0.75)
+            card.line.color.theme_color = MSO_THEME_COLOR.TEXT_2
+        tf = _text_box(slide, Box(box.left + pad, box.top + pad, box.width - 2 * pad, box.height - 2 * pad), "Stat")
+        _run(tf.paragraphs[0], st.value, cfg.stat_value_size, MSO_THEME_COLOR.ACCENT_2)
+        lines = st.label.split("\n")
+        for i, line in enumerate(lines):
+            p = tf.add_paragraph()
+            first = cards and i == 0 and len(lines) > 1
+            _run(p, line, cfg.column_text_size if first else cfg.column_text_size - 1,
+                 MSO_THEME_COLOR.TEXT_1 if first else MSO_THEME_COLOR.TEXT_2, bold=first)
+    after = int(Cm(0.5))
+    return Box(area.left, area.top + strip_h + after, area.width, area.height - strip_h - after)
+
+
+def _draw_timeline(slide, area: Box, phases, cfg: CompanyConfig) -> None:
+    """가로 타임라인: 위에 기간, 가운데 선과 표시점, 아래에 구간 이름과 할 일."""
+    n = len(phases)
+    gap = int(Cm(0.4))
+    cols = area.split(n, horizontal=True, gap=gap)
+    date_h = int(Cm(1.0))
+    line_y = area.top + date_h + int(Cm(0.35))
+    dot = int(Cm(0.36))
+    ln = slide.shapes.add_connector(1, area.left, line_y, area.left + area.width, line_y)
+    ln.name = "Timeline Axis"
+    ln.line.width = Pt(1)
+    ln.line.color.theme_color = MSO_THEME_COLOR.TEXT_2
+    for ph, col in zip(phases, cols):
+        color = MSO_THEME_COLOR.TEXT_2 if ph.muted else MSO_THEME_COLOR.ACCENT_2
+        tf = _text_box(slide, Box(col.left, area.top, col.width, date_h), "Phase Dates")
+        tf.vertical_anchor = MSO_ANCHOR.BOTTOM
+        _run(tf.paragraphs[0], ph.dates, cfg.column_heading_size - 2, color)
+        mk = slide.shapes.add_shape(MSO_SHAPE.OVAL, col.left, line_y - dot // 2, dot, dot)
+        mk.name = "Phase Marker"
+        mk.shadow.inherit = False
+        mk.line.color.theme_color = color
+        mk.line.width = Pt(1)
+        if ph.muted:
+            mk.fill.background()
+        else:
+            mk.fill.solid()
+            mk.fill.fore_color.theme_color = color
+        top = line_y + int(Cm(0.6))
+        tf = _text_box(slide, Box(col.left, top, col.width, area.top + area.height - top), "Phase")
+        _run(tf.paragraphs[0], ph.label, cfg.column_text_size, MSO_THEME_COLOR.TEXT_2 if ph.muted else MSO_THEME_COLOR.TEXT_1, bold=True)
+        for it in ph.items:
+            p = tf.add_paragraph()
+            p.space_before = Pt(4)
+            _run(p, it, cfg.column_text_size - 1, MSO_THEME_COLOR.TEXT_2)
 
 
 # ---------------------------------------------------------------------------
@@ -580,7 +640,15 @@ def _render_slide(prs, ps: PlannedSlide, images: dict[str, SourceImage], cfg: Co
     body_area = None
     if ps.stats:
         base = _box_of(regions[0]) if regions else _default_area(prs, cfg)
-        body_area = _draw_stats(slide, base, ps.stats, cfg)
+        body_area = _draw_stats(slide, base, ps.stats, cfg, cards=ps.stat_cards)
+
+    # --- 타임라인 -------------------------------------------------------------
+    if ps.timeline:
+        base = body_area or (_box_of(regions[0]) if regions else _default_area(prs, cfg))
+        for r in regions:
+            _remove(r)
+        regions = []
+        _draw_timeline(slide, base, ps.timeline, cfg)
 
     # --- 설명 칸 ----------------------------------------------------------------
     if ps.columns:

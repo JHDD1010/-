@@ -225,3 +225,24 @@ def test_stats_row_above_table(template, tmp_path):
     assert [st.text_frame.paragraphs[0].text for st in stats] == ["10", "7"]
     tbl = next(sh for sh in s.shapes if sh.has_table)
     assert tbl.top >= stats[0].top + stats[0].height
+
+
+def test_stat_cards_and_timeline(template, tmp_path):
+    from slide_converter.models import Phase, Stat
+
+    plan = DeckPlan(slides=[
+        PlannedSlide(layout="Title Only", title="Status", stat_cards=True, stats=[Stat(value="79", label="KAIST\nCandidate labs")]),
+        PlannedSlide(layout="Title Only", title="Timeline", timeline=[
+            Phase(dates="08–11.12", label="Set-up", items=["Kick-off"]),
+            Phase(dates="28.12–01.01", label="Holiday", muted=True),
+        ]),
+    ])
+    out = render_deck(plan, [], template, tmp_path / "t.pptx", CompanyConfig(content_area_cm=[1.53, 5.6, 30.81, 11.1]))
+    prs = Presentation(str(out))
+    names = [sh.name for sh in prs.slides[0].shapes]
+    assert "Stat Card" in names
+    stat = next(sh for sh in prs.slides[0].shapes if sh.name == "Stat")
+    assert [p.text for p in stat.text_frame.paragraphs] == ["79", "KAIST", "Candidate labs"]
+    shapes = prs.slides[1].shapes
+    assert sum(1 for sh in shapes if sh.name == "Phase Marker") == 2
+    assert [sh.text_frame.paragraphs[0].text for sh in shapes if sh.name == "Phase"] == ["Set-up", "Holiday"]
